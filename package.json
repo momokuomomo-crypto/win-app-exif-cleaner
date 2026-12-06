@@ -1,0 +1,14 @@
+{
+  "description": "JPEG写真のEXIF（位置情報・撮影日時・機種名など）を取り除くWindowsアプリ",
+  "name": "win-app-exif-cleaner",
+  "private": true,
+  "scripts": {
+    "prepare-web": "node scripts/prepare-web.mjs",
+    "tauri": "tauri",
+    "test": "node --test test/core.test.js"
+  },
+  "version": "0.1.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4"
+  }
+}

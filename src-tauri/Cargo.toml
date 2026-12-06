@@ -1,0 +1,20 @@
+[package]
+name = "win-app-exif-cleaner"
+version = "0.1.0"
+description = "JPEG写真のEXIF（位置情報・撮影日時・機種名など）を取り除く"
+authors = ["mokuo"]
+edition = "2021"
+
+[lib]
+name = "win_app_exif_cleaner_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
