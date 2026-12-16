@@ -36,6 +36,56 @@ foreach ($logo in 'StoreLogo.png', 'Square150x150Logo.png', 'Square44x44Logo.png
   Copy-Item (Join-Path 'src-tauri\icons' $logo) (Join-Path "$Stage\Assets" $logo)
 }
 
+# --- 表示名・説明の多言語化（MakePRI で resources.pri を作る） ---
+# Microsoft 公式手順: Strings/<BCP-47>/resources.resw を置き、manifest から
+# ms-resource:Resources/... で参照し、makepri createconfig -> makepri new で PRI を作る。
+# https://learn.microsoft.com/en-us/windows/uwp/app-resources/using-mrt-for-converted-desktop-apps-and-games
+# /dq は既定qualifierであり対応言語一覧ではない（アンダースコアはqualifier種別の区切り）。manifest先頭の en-US だけを指定する。
+# 言語を足すときは、manifest の Resources と packaging/Strings/ をそろえ、下のdump両言語確認へ足すこと。
+$makepri = Get-ChildItem $sdkBin -Filter makepri.exe -Recurse -ErrorAction SilentlyContinue |
+  Where-Object { $_.FullName -like '*\x64\*' } |
+  Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $makepri) { throw 'makepri.exe が見つからない。Windows SDK を入れること' }
+
+Copy-Item 'packaging\Strings' $Stage -Recurse
+$priWork = "$Stage-pri-work"
+if (Test-Path $priWork) { Remove-Item $priWork -Recurse -Force }
+New-Item -ItemType Directory -Path $priWork | Out-Null
+
+Write-Host "makepri: $($makepri.FullName)"
+& $makepri.FullName createconfig /cf "$priWork\priconfig.xml" /dq en-US /pv 10.0 /o
+if ($LASTEXITCODE -ne 0) { throw "makepri createconfig が失敗した (exit $LASTEXITCODE)" }
+# 既定configの<packaging>節があると既定言語以外が別PRIへ分かれ、単一resources.priに日本語が入らない
+# （2026-12-16 CIで実測。Microsoft公式手順どおり<packaging>節を除いて全言語を1つのPRIへ入れる）。
+[xml]$priConfig = Get-Content "$priWork\priconfig.xml" -Raw -Encoding UTF8
+$priPackaging = $priConfig.SelectSingleNode('//*[local-name()="packaging"]')
+if ($priPackaging) { [void]$priPackaging.ParentNode.RemoveChild($priPackaging) }
+$priConfig.Save((Resolve-Path "$priWork\priconfig.xml").Path)
+& $makepri.FullName new /pr $Stage /cf "$priWork\priconfig.xml" /of "$priWork\resources.pri" /mf AppX /o
+if ($LASTEXITCODE -ne 0) { throw "makepri new が失敗した (exit $LASTEXITCODE)" }
+
+# PRI に日英の表示名が入っていることを確かめてから梱包する（空のまま提出しない）
+& $makepri.FullName dump /if "$priWork\resources.pri" /of "$priWork\resources" /o
+if ($LASTEXITCODE -ne 0) { throw "makepri dump が失敗した (exit $LASTEXITCODE)" }
+$dump = Get-Content "$priWork\resources.xml" -Raw -Encoding UTF8
+$expectedValues = @('en-US', 'ja-JP', 'PackageDisplayName', 'ApplicationDisplayName', 'ApplicationDescription')
+foreach ($reswFile in Get-ChildItem 'packaging\Strings' -Filter resources.resw -Recurse) {
+  [xml]$resw = Get-Content $reswFile.FullName -Raw -Encoding UTF8
+  $displayName = ($resw.root.data | Where-Object { $_.name -eq 'PackageDisplayName' }).value
+  if (-not $displayName) { throw "$($reswFile.FullName) に PackageDisplayName がない" }
+  $expectedValues += $displayName
+}
+foreach ($expected in $expectedValues) {
+  $escaped = [System.Security.SecurityElement]::Escape($expected)
+  if (-not $dump.Contains($expected) -and -not $dump.Contains($escaped)) {
+    throw "resources.pri に '$expected' が入っていない"
+  }
+}
+
+Copy-Item "$priWork\resources.pri" $Stage
+Remove-Item "$Stage\Strings" -Recurse -Force   # resw の中身は PRI に入っている
+Remove-Item $priWork -Recurse -Force
+
 Write-Host "makeappx: $($makeappx.FullName)"
 & $makeappx.FullName pack /d $Stage /p $out /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx が失敗した (exit $LASTEXITCODE)" }

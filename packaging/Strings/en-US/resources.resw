@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="PackageDisplayName">
+    <value>Photo Location &amp; EXIF Remover</value>
+  </data>
+  <data name="ApplicationDisplayName">
+    <value>Photo Location &amp; EXIF Remover</value>
+  </data>
+  <data name="ApplicationDescription">
+    <value>Remove EXIF data such as location (GPS), date and time, and camera details from JPEG photos, and save the result as a separate file. Your files are not uploaded; everything is processed only on this PC.</value>
+  </data>
+</root>

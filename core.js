@@ -235,10 +235,13 @@
     return { format: 'jpeg', isJpeg: true, exif: parseExif(bytes), hasApp1: hasApp1, segments: segments };
   }
 
-  function outputName(name) {
+  // suffix は画面言語ごとの辞書（i18n.js の outputSuffix）から渡す。
+  // 省略時はこれまでどおり日本語の名前になる。元の名前とは必ず違う名前を返す。
+  function outputName(name, suffix) {
+    var s = suffix || '_EXIF削除済み';
     var m = /^(.*?)(\.jpe?g)$/i.exec(name || '');
-    if (m) return m[1] + '_EXIF削除済み' + m[2].toLowerCase();
-    return (name || 'photo') + '_EXIF削除済み.jpg';
+    if (m) return m[1] + s + m[2].toLowerCase();
+    return (name || 'photo') + s + '.jpg';
   }
 
   var api = {

@@ -36,16 +36,25 @@
   .item .meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
   .item .err { color: #a11; font-size: 13px; margin-top: 6px; }
   footer { color: #5a6b7a; font-size: 12px; margin-top: 24px; }
+  footer p { margin: 4px 0; }
+  .head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .lang { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #5a6b7a; margin-top: 8px; }
+  .lang select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #c4d2de; background: #fff; color: #1c2733; }
 </style>
 </head>
 <body>
 <main>
-  <h1>写真の位置情報・EXIF一括削除</h1>
-  <p class="sub">JPEG写真に記録された位置情報（GPS）・撮影日時・カメラ情報などのEXIFを取り除いて、別ファイルで保存します。写真そのものの見た目は変わりません。ファイル内容は外部送信せず、このPCの中だけで処理します。</p>
+  <div class="head">
+    <h1 id="appTitle">写真の位置情報・EXIF一括削除</h1>
+    <label class="lang"><span id="languageLabel">言語</span>
+      <select id="language"></select>
+    </label>
+  </div>
+  <p class="sub" id="subtitle">JPEG写真に記録された位置情報（GPS）・撮影日時・カメラ情報などのEXIFを取り除いて、別ファイルで保存します。写真そのものの見た目は変わりません。ファイル内容は外部送信せず、このPCの中だけで処理します。</p>
 
   <div id="drop" role="button" tabindex="0" aria-label="JPEGファイルを選ぶ">
-    <p><strong>JPEGファイルをここにドラッグ＆ドロップ</strong></p>
-    <p class="hint">またはクリックしてファイルを選ぶ（.jpg / .jpeg、複数選択可、1ファイル50MBまで。PNGなど他の形式は対象外です）</p>
+    <p><strong id="dropTitle">JPEGファイルをここにドラッグ＆ドロップ</strong></p>
+    <p class="hint" id="dropHint">またはクリックしてファイルを選ぶ（.jpg / .jpeg、複数選択可、1ファイル50MBまで。PNGなど他の形式は対象外です）</p>
     <input type="file" id="file" accept=".jpg,.jpeg,image/jpeg" multiple class="hidden">
   </div>
 
@@ -59,21 +68,73 @@
 
   <div id="list"></div>
 
-  <footer>元のファイルは変更されません。結果は「_EXIF削除済み」という名前の別ファイルで保存されます。対応形式はJPEGのみです。</footer>
+  <footer>
+    <p id="footerNote">元のファイルは変更されません。結果は「_EXIF削除済み」という名前の別ファイルで保存されます。対応形式はJPEGのみです。</p>
+    <p id="limitsNote"></p>
+  </footer>
 </main>
 <script src="core.js"></script>
+<script src="i18n.js"></script>
 <script>
 (function () {
   var core = window.ExifCleanerCore;
+  var i18n = window.ExifCleanerI18n;
   var drop = document.getElementById('drop');
   var fileInput = document.getElementById('file');
   var message = document.getElementById('message');
   var list = document.getElementById('list');
   var toolbar = document.getElementById('toolbar');
   var saveAllButton = document.getElementById('saveAll');
+  var clearButton = document.getElementById('clear');
   var summary = document.getElementById('summary');
-  var FORMAT_LABEL = { png: 'PNG', gif: 'GIF', webp: 'WebP', bmp: 'BMP', tiff: 'TIFF', unknown: '不明な形式' };
-  var items = []; // { name, bytes, ok, format, exif, outBytes, url, el }
+  var languageSelect = document.getElementById('language');
+  // 形式名そのものは言語によらない。分からない形式の言い方だけ辞書にある。
+  var FORMAT_LABEL = { png: 'PNG', gif: 'GIF', webp: 'WebP', bmp: 'BMP', tiff: 'TIFF' };
+  var items = []; // { name, bytes, ok, exif, outBytes, removedApp1, url, el, errorKey, errorParams }
+  var currentMessage = null; // { kind, key, params }。文言ではなくキーで持つので言語切替で訳し直せる
+  var locale = i18n.detect(navigator.language);
+
+  function t(key, params) { return i18n.t(locale, key, params); }
+
+  i18n.LANGUAGES.forEach(function (lang) {
+    var option = document.createElement('option');
+    option.value = lang.code;
+    option.textContent = lang.label;
+    languageSelect.appendChild(option);
+  });
+  languageSelect.addEventListener('change', function () { applyLanguage(languageSelect.value); });
+
+  function applyLanguage(code) {
+    locale = i18n.languageOf(code) ? code : i18n.FALLBACK;
+    var lang = i18n.languageOf(locale);
+    document.documentElement.lang = lang.bcp47;
+    document.title = t('appTitle');
+    document.getElementById('appTitle').textContent = t('appTitle');
+    document.getElementById('subtitle').textContent = t('subtitle');
+    document.getElementById('languageLabel').textContent = t('languageLabel');
+    document.getElementById('dropTitle').textContent = t('dropTitle');
+    document.getElementById('dropHint').textContent = t('dropHint');
+    document.getElementById('footerNote').textContent = t('footer', { suffix: t('outputSuffix') });
+    document.getElementById('limitsNote').textContent = t('limits');
+    drop.setAttribute('aria-label', t('dropAriaLabel'));
+    saveAllButton.textContent = t('saveAll');
+    clearButton.textContent = t('clear');
+    languageSelect.value = locale;
+    renderMessage();
+    list.innerHTML = '';
+    items.forEach(renderItem);
+    refreshToolbar();
+    // Windowsアプリのウィンドウ題名も合わせる。使えない環境では何もしない。
+    try {
+      if (window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow) {
+        var win = window.__TAURI__.window.getCurrentWindow();
+        if (win && win.setTitle) {
+          var done = win.setTitle(t('appTitle'));
+          if (done && done.catch) done.catch(function () {});
+        }
+      }
+    } catch (e) { /* 題名が変えられなくても画面の処理は続ける */ }
+  }
 
   drop.addEventListener('click', function () { fileInput.click(); });
   drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
@@ -91,17 +152,22 @@
     fileInput.value = '';
   });
 
-  function showMessage(kind, text) {
-    message.className = 'message ' + kind;
-    message.textContent = text;
+  function showMessage(kind, key, params) {
+    currentMessage = { kind: kind, key: key, params: params };
+    renderMessage();
   }
-  function clearMessage() { message.className = 'message hidden'; message.textContent = ''; }
+  function renderMessage() {
+    if (!currentMessage) { message.className = 'message hidden'; message.textContent = ''; return; }
+    message.className = 'message ' + currentMessage.kind;
+    message.textContent = t(currentMessage.key, currentMessage.params);
+  }
+  function clearMessage() { currentMessage = null; renderMessage(); }
 
   function handleFiles(fileList) {
     clearMessage();
     var files = Array.prototype.slice.call(fileList);
     if (items.length + files.length > core.MAX_FILES) {
-      showMessage('warning', '一度に扱えるのは' + core.MAX_FILES + '件までです。先に一覧をクリアしてください。');
+      showMessage('warning', 'tooManyFiles', { max: core.MAX_FILES });
       files = files.slice(0, Math.max(0, core.MAX_FILES - items.length));
     }
     var chain = Promise.resolve();
@@ -112,13 +178,13 @@
   }
 
   function handleFile(file) {
-    if (file.size === 0) { addErrorItem(file.name, '空のファイルです。'); return Promise.resolve(); }
-    if (file.size > core.MAX_FILE_BYTES) { addErrorItem(file.name, 'ファイルが大きすぎます（上限50MB）。'); return Promise.resolve(); }
+    if (file.size === 0) { addErrorItem(file.name, 'emptyFile'); return Promise.resolve(); }
+    if (file.size > core.MAX_FILE_BYTES) { addErrorItem(file.name, 'fileTooLarge'); return Promise.resolve(); }
     return file.arrayBuffer().then(function (buf) {
       var bytes = new Uint8Array(buf);
       var a = core.analyze(bytes);
       if (!a.isJpeg) {
-        addErrorItem(file.name, (FORMAT_LABEL[a.format] || 'この形式') + 'は対象外です。対応形式はJPEG（.jpg / .jpeg）のみです。');
+        addErrorItem(file.name, 'unsupportedFormat', { formatCode: a.format });
         return;
       }
       var stripped = core.stripExif(bytes);
@@ -130,14 +196,25 @@
       items.push(item);
       renderItem(item);
     }).catch(function () {
-      addErrorItem(file.name, 'ファイルを読み込めませんでした。');
+      addErrorItem(file.name, 'readError');
     });
   }
 
-  function addErrorItem(name, reason) {
-    var item = { name: name, ok: false, error: reason };
+  function addErrorItem(name, key, params) {
+    var item = { name: name, ok: false, errorKey: key, errorParams: params || {} };
     items.push(item);
     renderItem(item);
+  }
+
+  function errorText(item) {
+    var params = {};
+    Object.keys(item.errorParams || {}).forEach(function (k) { params[k] = item.errorParams[k]; });
+    if (params.formatCode !== undefined) {
+      params.format = FORMAT_LABEL[params.formatCode] ||
+        (params.formatCode === 'unknown' ? t('unknownFormat') : t('thisFormat'));
+      delete params.formatCode;
+    }
+    return t(item.errorKey, params);
   }
 
   function badge(text, cls) {
@@ -167,19 +244,19 @@
     if (!item.ok) {
       var err = document.createElement('div');
       err.className = 'err';
-      err.textContent = item.error;
+      err.textContent = errorText(item);
       body.appendChild(err);
     } else {
       var exif = item.exif || {};
       if (!exif.hasExif && item.removedApp1 === 0) {
-        meta.appendChild(badge('EXIFなし（削除する情報はありません）', 'ok'));
+        meta.appendChild(badge(t('noExif'), 'ok'));
       } else {
-        if (exif.hasGps) meta.appendChild(badge('位置情報（GPS）あり', 'warn'));
-        else meta.appendChild(badge('位置情報（GPS）なし', 'ok'));
-        if (exif.dateTime) meta.appendChild(badge('撮影日時: ' + exif.dateTime));
+        if (exif.hasGps) meta.appendChild(badge(t('gpsPresent'), 'warn'));
+        else meta.appendChild(badge(t('gpsAbsent'), 'ok'));
+        if (exif.dateTime) meta.appendChild(badge(t('dateTime', { value: exif.dateTime })));
         var cam = [exif.make, exif.model].filter(Boolean).join(' ');
-        if (cam) meta.appendChild(badge('機種: ' + cam));
-        if (item.removedApp1 > 0) meta.appendChild(badge('保存時にAPP1（EXIF等）を削除'));
+        if (cam) meta.appendChild(badge(t('camera', { value: cam })));
+        if (item.removedApp1 > 0) meta.appendChild(badge(t('willRemoveApp1')));
       }
       body.appendChild(meta);
       var row = document.createElement('div');
@@ -187,7 +264,7 @@
       row.style.marginTop = '10px';
       var btn = document.createElement('button');
       btn.className = 'primary small';
-      btn.textContent = 'EXIFを削除して保存';
+      btn.textContent = t('saveOne');
       btn.addEventListener('click', function () { saveItem(item); });
       row.appendChild(btn);
       var size = document.createElement('span');
@@ -213,18 +290,18 @@
     if (items.length === 0) { toolbar.classList.add('hidden'); return; }
     toolbar.classList.remove('hidden');
     saveAllButton.disabled = okCount === 0;
-    summary.textContent = '全' + items.length + '件（処理可能 ' + okCount + '件、位置情報あり ' + gpsCount + '件）';
+    summary.textContent = t('summary', { total: items.length, ok: okCount, gps: gpsCount });
   }
 
   function saveItem(item) {
-    var name = core.outputName(item.name);
+    var name = core.outputName(item.name, t('outputSuffix'));
     var bytes = item.outBytes;
     if (window.__TAURI__ && window.__TAURI__.dialog && window.__TAURI__.fs) {
       return window.__TAURI__.dialog.save({ defaultPath: name }).then(function (path) {
         if (!path) return;
         return window.__TAURI__.fs.writeFile(path, bytes);
       }).catch(function () {
-        showMessage('warning', '保存できませんでした。保存先を確認してください。');
+        showMessage('warning', 'saveError');
       });
     }
     var blob = new Blob([bytes], { type: 'image/jpeg' });
@@ -241,17 +318,19 @@
     var chain = Promise.resolve();
     targets.forEach(function (item) { chain = chain.then(function () { return saveItem(item); }); });
     chain.then(function () {
-      showMessage('info', targets.length + '件の保存を行いました。元のファイルは変更されていません。');
+      showMessage('info', 'saveDone', { count: targets.length });
     });
   });
 
-  document.getElementById('clear').addEventListener('click', function () {
+  clearButton.addEventListener('click', function () {
     items.forEach(function (i) { if (i.url) URL.revokeObjectURL(i.url); });
     items = [];
     list.innerHTML = '';
     clearMessage();
     refreshToolbar();
   });
+
+  applyLanguage(locale);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();

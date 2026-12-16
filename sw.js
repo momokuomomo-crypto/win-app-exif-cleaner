@@ -1,5 +1,5 @@
-const CACHE = 'exif-cleaner-v1';
-const ASSETS = ['./index.html', './core.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'exif-cleaner-v2';
+const ASSETS = ['./index.html', './core.js', './i18n.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

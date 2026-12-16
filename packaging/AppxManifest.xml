@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Microsoft Store 提出用 MSIX の雛形（win-app-csv-encoding-fix と同じ方式）。
+  Microsoft Store 提出用 MSIX（win-app-csv-encoding-fix と同じ方式）。
+  公開中製品（Store ID 9P17DMGV43GN）の更新用。同じ製品で日本語・英語を持つ。
 
-  【仮置き・差し替え必須】Identity の Name と Publisher はプレースホルダ。
-  Partner Center で製品を作成したあと、「製品ID」ページの値
-  （Package/Identity/Name と Package/Identity/Publisher）に差し替えること。
-  差し替えずに提出すると認定で落ちる。
+  【変えないこと】Identity の Name / Publisher と PublisherDisplayName は既存の値のまま。
+  提出前に Partner Center「製品ID」ページの値と一致していることを確認すること。
+
+  言語: Resources の最初が既定言語。en-US を既定、ja-JP を次に置く。
+  表示名と説明は packaging/Strings/<BCP-47>/resources.resw を
+  ms-resource:Resources/... で参照し、pack-msix.ps1 が MakePRI で resources.pri を作る
+  （Microsoft 公式手順。docs/i18n-and-store-update.md 参照）。
+  パッケージの表示名は、言語ごとに Partner Center で予約した製品名と一致している必要がある。
+  英語名は 2026-12-15 時点で未予約の案なので、予約できた名前と違えば
+  Strings/en-US/resources.resw と docs をその名前に直してからビルドすること。
 
   パッケージ化: powershell -ExecutionPolicy Bypass -File packaging\pack-msix.ps1
   ストア提出用は署名しない（ストアが署名する）。ローカル検証は -SelfSign を付ける。
-  Version は再パッケージのたびに上げる。
+  Version は再パッケージのたびに上げる（0.1.0.0 公開中 → 0.2.0.0 日英対応の更新用）。
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -19,11 +26,11 @@
   <Identity
     Name="mokuo.EXIF"
     Publisher="CN=324284C2-30A1-4B26-92B6-C3C87E0E1096"
-    Version="0.1.0.0"
+    Version="0.2.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>写真の位置情報・EXIF一括削除</DisplayName>
+    <DisplayName>ms-resource:Resources/PackageDisplayName</DisplayName>
     <PublisherDisplayName>mokuo</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -33,14 +40,15 @@
   </Dependencies>
 
   <Resources>
+    <Resource Language="en-US" />
     <Resource Language="ja-JP" />
   </Resources>
 
   <Applications>
     <Application Id="ExifCleaner" Executable="win-app-exif-cleaner.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="写真の位置情報・EXIF一括削除"
-        Description="JPEG写真の位置情報（GPS）・撮影日時・機種名などのEXIFを取り除いて別ファイルで保存します。ファイル内容を外部送信せず、PC内だけで処理します。"
+        DisplayName="ms-resource:Resources/ApplicationDisplayName"
+        Description="ms-resource:Resources/ApplicationDescription"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />

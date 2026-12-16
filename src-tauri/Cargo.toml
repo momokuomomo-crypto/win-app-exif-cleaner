@@ -1,6 +1,6 @@
 [package]
 name = "win-app-exif-cleaner"
-version = "0.1.0"
+version = "0.2.0"
 description = "JPEG写真のEXIF（位置情報・撮影日時・機種名など）を取り除く"
 authors = ["mokuo"]
 edition = "2021"

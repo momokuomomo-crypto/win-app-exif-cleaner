@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="PackageDisplayName">
+    <value>写真の位置情報・EXIF一括削除</value>
+  </data>
+  <data name="ApplicationDisplayName">
+    <value>写真の位置情報・EXIF一括削除</value>
+  </data>
+  <data name="ApplicationDescription">
+    <value>JPEG写真の位置情報（GPS）・撮影日時・機種名などのEXIFを取り除いて別ファイルで保存します。ファイル内容を外部送信せず、PC内だけで処理します。</value>
+  </data>
+</root>
